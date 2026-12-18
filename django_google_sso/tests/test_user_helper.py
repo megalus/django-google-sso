@@ -99,6 +99,40 @@ def test_email_is_valid_rejects_missing_verification(
     assert result is False
 
 
+@pytest.mark.parametrize(
+    "existing_username, existing_email",
+    [
+        ("admin-other", "admin@other.com"),
+        ("admin-subdomain", "admin@sub.example.com"),
+        ("admin-blank", ""),
+    ],
+)
+def test_first_superuser_not_promoted_when_superuser_exists(
+    existing_username,
+    existing_email,
+    google_response,
+    callback_request,
+    settings,
+):
+    # Arrange
+    settings.GOOGLE_SSO_AUTO_CREATE_FIRST_SUPERUSER = True
+    settings.GOOGLE_SSO_ALLOWABLE_DOMAINS = ["example.com"]
+    User.objects.create(
+        username=existing_username,
+        email=existing_email,
+        is_superuser=True,
+        is_staff=True,
+    )
+
+    # Act
+    helper = UserHelper(google_response, callback_request)
+    user = helper.get_or_create_user()
+
+    # Assert
+    assert user.is_superuser is False
+    assert user.is_staff is False
+
+
 @pytest.mark.parametrize("auto_create_super_user", [True, False])
 def test_get_or_create_user(
     auto_create_super_user, google_response, callback_request, settings

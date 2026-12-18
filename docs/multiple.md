@@ -134,7 +134,7 @@ This is because both packages use the same template tags. To silence this warnin
 
 ```python
 # settings.py
-SILENCED_SYSTEM_CHECKS = ["templates.W003"] # Or "templates.E003" for Django <=5.0
+SILENCED_SYSTEM_CHECKS = ["templates.W003"]
 ```
 
 But if you need to check the templates, you can use the `SSO_USE_ALTERNATE_W003` setting to use an alternate template tag. This alternate check will

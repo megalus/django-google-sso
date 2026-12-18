@@ -16,6 +16,21 @@ def test_google_sso_model(google_response, callback_request, settings):
     assert user.googlessouser.locale == google_response["locale"]
 
 
+def test_picture_escapes_html(google_response, callback_request):
+    # Arrange
+    helper = UserHelper(google_response, callback_request)
+    user = helper.get_or_create_user()
+    user.googlessouser.picture_url = 'https://example.com/"><script>alert(1)</script>'
+
+    # Act
+    picture = str(user.googlessouser.picture)
+
+    # Assert
+    assert "<script>" not in picture
+    assert "&lt;script&gt;" in picture
+    assert "&quot;" in picture
+
+
 def test_very_long_picture_url(google_response, callback_request, settings):
     # Arrange
     google_response["picture"] += "a" * 1900

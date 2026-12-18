@@ -13,6 +13,7 @@ from google_auth_oauthlib.flow import Flow
 from loguru import logger
 
 from django_google_sso import conf
+from django_google_sso.helpers import is_admin_url
 from django_google_sso.models import GoogleSSOUser
 
 
@@ -86,13 +87,18 @@ class GoogleAuth:
         return site.domain
 
     def get_redirect_uri(self) -> str:
+        scheme = self.request.scheme
         if "HTTP_X_FORWARDED_PROTO" in self.request.META:
             raw_scheme = self.request.META["HTTP_X_FORWARDED_PROTO"]
             # Some reverse proxies may send a comma-separated list like "https,https".
             # Always use the first value and strip whitespace to build a valid URI.
-            scheme = raw_scheme.split(",")[0].strip() if raw_scheme else self.request.scheme
-        else:
-            scheme = self.request.scheme
+            forwarded_scheme = (
+                raw_scheme.split(",")[0].strip().lower() if raw_scheme else ""
+            )
+            if forwarded_scheme in {"http", "https"}:
+                scheme = forwarded_scheme
+            else:
+                logger.debug(f"Ignoring invalid X-Forwarded-Proto value: {raw_scheme!r}")
         netloc = self.get_netloc()
         path = reverse("django_google_sso:oauth_callback")
         callback_uri = f"{scheme}://{netloc}{path}"
@@ -122,17 +128,14 @@ class GoogleAuth:
         if not conf.GOOGLE_SSO_ENABLED:
             response = False, "Google SSO not enabled."
         else:
-            admin_route = conf.SSO_ADMIN_ROUTE
-            if callable(admin_route):
-                admin_route = admin_route(self.request)
-
             admin_enabled = self.get_sso_value("admin_enabled")
-            if admin_enabled is False and next_url.startswith(reverse(admin_route)):
-                response = False, "Google SSO not enabled for Admin."
-
             pages_enabled = self.get_sso_value("pages_enabled")
-            if pages_enabled is False and not next_url.startswith(reverse(admin_route)):
-                response = False, "Google SSO not enabled for Pages."
+            if admin_enabled is not None or pages_enabled is not None:
+                if is_admin_url(next_url, self.request):
+                    if not admin_enabled:
+                        response = False, "Google SSO not enabled for Admin."
+                elif not pages_enabled:
+                    response = False, "Google SSO not enabled for Pages."
 
         if response[1]:
             logger.debug(f"SSO Enable Check failed: {response[1]}")
@@ -231,11 +234,6 @@ class UserHelper:
         if auto_create:
             superuser_exists = self.user_model.objects.filter(
                 is_superuser=True,
-                **{
-                    f"{self.email_field_name}__icontains": (
-                        f"@{self.user_info_email.split('@')[-1]}"
-                    )
-                },
             ).exists()
             if not superuser_exists:
                 message_text = _(

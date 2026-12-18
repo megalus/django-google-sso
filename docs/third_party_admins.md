@@ -63,8 +63,8 @@ Now, let's add support to the `SSO_SHOW_FORM_ON_ADMIN_PAGE` option. To do this, 
     In real cases, you will need to understand how to find the correct elements to hide, and/or how to correct positioning the SSO buttons on the
     3rd party app layout. Use the real life example from `django-unfold` described below.
 
-    Also, make sure you understand how Django works with [Template inheritance](https://docs.djangoproject.com/en/5.0/ref/templates/language/#template-inheritance)
-    and [How to override templates](https://docs.djangoproject.com/en/5.0/howto/overriding-templates/).
+    Also, make sure you understand how Django works with [Template inheritance](https://docs.djangoproject.com/en/5.2/ref/templates/language/#template-inheritance)
+    and [How to override templates](https://docs.djangoproject.com/en/5.2/howto/overriding-templates/).
 
 ### Current Custom Login Apps support
 

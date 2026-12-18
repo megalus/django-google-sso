@@ -1,5 +1,5 @@
 import importlib
-from urllib.parse import urlparse
+import secrets
 
 from django.contrib.auth import login
 from django.http import HttpRequest, HttpResponseRedirect
@@ -8,8 +8,9 @@ from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_http_methods
 from loguru import logger
 
+from django_google_sso.helpers import sanitize_next_url
 from django_google_sso.main import GoogleAuth, UserHelper
-from django_google_sso.utils import send_message, show_credential
+from django_google_sso.utils import send_message
 
 
 @require_http_methods(["GET"])
@@ -18,16 +19,10 @@ def start_login(request: HttpRequest) -> HttpResponseRedirect:
 
     # Get the next url
     next_param = request.GET.get(key="next")
-    if next_param:
-        clean_param = (
-            next_param
-            if next_param.startswith("http") or next_param.startswith("/")
-            else f"//{next_param}"
-        )
-    else:
+    next_path = sanitize_next_url(next_param)
+    if next_path is None:
         next_url = google.get_sso_value("next_url")
-        clean_param = reverse(next_url)
-    next_path = urlparse(clean_param).path
+        next_path = sanitize_next_url(reverse(next_url)) or "/"
 
     # Get Google Auth URL
     prompt = google.get_sso_value("authorization_prompt")
@@ -56,8 +51,10 @@ def callback(request: HttpRequest) -> HttpResponseRedirect:
     state = request.GET.get("state")
 
     next_url_from_session = request.session.get("sso_next_url")
-    next_url_from_conf = reverse(google.get_sso_value("next_url"))
-    next_url = next_url_from_session if next_url_from_session else next_url_from_conf
+    next_url = sanitize_next_url(next_url_from_session)
+    if next_url is None:
+        next_url_from_conf = reverse(google.get_sso_value("next_url"))
+        next_url = sanitize_next_url(next_url_from_conf) or "/"
 
     # Check if Google SSO is enabled
     enabled, message = google.check_enabled(next_url)
@@ -73,28 +70,27 @@ def callback(request: HttpRequest) -> HttpResponseRedirect:
     # Then, check state.
     request_state = request.session.get("sso_state")
 
-    if not request_state or state != request_state:
+    if (
+        not request_state
+        or not state
+        or not secrets.compare_digest(str(state).encode(), str(request_state).encode())
+    ):
         send_message(request, _("State Mismatch. Time expired?"))
         return HttpResponseRedirect(login_failed_url)
 
+    # Invalidate single-use OAuth session data before exchanging the code.
+    request.session.pop("sso_state", None)
+    code_verifier = request.session.get("sso_code_verifier")
+    request.session.pop("sso_code_verifier", None)
+
     # Get Access Token from Google
     try:
-        code_verifier = request.session.get("sso_code_verifier")
         if code_verifier:
             google.flow.code_verifier = code_verifier
         google.flow.fetch_token(code=code)
     except Exception as error:
         send_message(request, _(f"Error while fetching token from SSO: {error}."))
-        logger.debug(
-            f"GOOGLE_SSO_CLIENT_ID: {show_credential(google.get_sso_value('client_id'))}"
-        )
-        logger.debug(
-            f"GOOGLE_SSO_PROJECT_ID: {show_credential(google.get_sso_value('project_id'))}"
-        )
-        logger.debug(
-            f"GOOGLE_SSO_CLIENT_SECRET: "
-            f"{show_credential(google.get_sso_value('client_secret'))}"
-        )
+        logger.debug("Failed to fetch Google OAuth token; check SSO credentials.")
         return HttpResponseRedirect(login_failed_url)
 
     # Get User Info from Google

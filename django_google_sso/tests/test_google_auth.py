@@ -84,6 +84,21 @@ def test_redirect_uri_with_custom_domain(callback_request_from_reverse_proxy, mo
     assert google.get_redirect_uri() == "https://my-other-domain.com/google_sso/callback/"
 
 
+def test_get_redirect_uri_ignores_invalid_forwarded_proto(rf, query_string, monkeypatch):
+    # Arrange
+    monkeypatch.setattr(conf, "GOOGLE_SSO_CALLBACK_DOMAIN", "my-domain.com")
+    request = rf.get(
+        f"/google_sso/callback/?{query_string}",
+        HTTP_X_FORWARDED_PROTO="javascript://evil.com",
+    )
+
+    # Act
+    google = GoogleAuth(request)
+
+    # Assert
+    assert google.get_redirect_uri() == "http://my-domain.com/google_sso/callback/"
+
+
 def test_get_redirect_uri_from_multiple_reverse_proxies(rf, query_string, monkeypatch):
     # Arrange
     expected_scheme = "https"

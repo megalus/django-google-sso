@@ -6,6 +6,7 @@ from django.urls import reverse
 from django_google_sso import helpers
 from django_google_sso.main import GoogleAuth
 from django_google_sso.tests.conftest import SECRET_PATH
+from django_google_sso.utils import show_credential
 
 ROUTE_NAME = "django_google_sso:oauth_callback"
 
@@ -53,6 +54,10 @@ def test_start_login_none_next_param(client, mocker):
         "//bad-domain.com/secret/",
         "http://bad-domain.com/secret/",
         "https://malicious.example.com/secret/",
+        "/\\bad-domain.com/secret/",
+        "/%5Cbad-domain.com/secret/",
+        "/admin/../secret/",
+        "//bad-domain.com/%2e%2e/secret/",
     ],
 )
 def test_exploit_redirect(client, mocker, test_parameter):
@@ -66,7 +71,10 @@ def test_exploit_redirect(client, mocker, test_parameter):
 
     # Assert
     assert response.status_code == 302
-    assert client.session["sso_next_url"] == SECRET_PATH
+    stored_path = client.session["sso_next_url"]
+    assert stored_path == SECRET_PATH
+    assert not stored_path.startswith("//")
+    assert "\\" not in stored_path
     assert client.session["sso_state"] == "foo"
 
 
@@ -130,6 +138,117 @@ def test_invalid_email(client_with_session, settings, callback_url):
         "Email address not allowed: foo@example.com. Please contact your administrator."
         in [m.message for m in get_messages(response.wsgi_request)]
     )
+
+
+@pytest.mark.parametrize(
+    "next_url",
+    ["/admin", "/admin/../admin/", "/admin/%2e%2e/admin/"],
+)
+def test_admin_enabled_false_blocks_equivalent_admin_paths(
+    client_with_session, settings, callback_url, next_url
+):
+    # Arrange
+    settings.GOOGLE_SSO_ADMIN_ENABLED = False
+    settings.GOOGLE_SSO_PAGES_ENABLED = True
+    session = client_with_session.session
+    session["sso_next_url"] = next_url
+    session.save()
+
+    # Act
+    response = client_with_session.get(callback_url)
+
+    # Assert
+    assert response.status_code == 302
+    assert User.objects.count() == 0
+    assert "Google SSO not enabled for Admin." in [
+        m.message for m in get_messages(response.wsgi_request)
+    ]
+
+
+def test_pages_disabled_blocks_admin_path_traversal(
+    client_with_session, settings, callback_url
+):
+    # Arrange
+    settings.GOOGLE_SSO_ADMIN_ENABLED = True
+    settings.GOOGLE_SSO_PAGES_ENABLED = False
+    session = client_with_session.session
+    session["sso_next_url"] = "/admin/../secret/"
+    session.save()
+
+    # Act
+    response = client_with_session.get(callback_url)
+
+    # Assert
+    assert response.status_code == 302
+    assert User.objects.count() == 0
+    assert "Google SSO not enabled for Pages." in [
+        m.message for m in get_messages(response.wsgi_request)
+    ]
+
+
+@pytest.mark.parametrize(
+    "next_url, expected_message",
+    [
+        ("/admin/", "Google SSO not enabled for Admin."),
+        ("/secret/", "Google SSO not enabled for Pages."),
+    ],
+)
+def test_admin_enabled_false_with_unset_pages_blocks_all(
+    client_with_session, settings, callback_url, next_url, expected_message
+):
+    # Arrange
+    settings.GOOGLE_SSO_ADMIN_ENABLED = False
+    settings.GOOGLE_SSO_PAGES_ENABLED = None
+    session = client_with_session.session
+    session["sso_next_url"] = next_url
+    session.save()
+
+    # Act
+    response = client_with_session.get(callback_url)
+
+    # Assert
+    assert response.status_code == 302
+    assert User.objects.count() == 0
+    assert expected_message in [m.message for m in get_messages(response.wsgi_request)]
+
+
+def test_callback_consumes_state_and_code_verifier(client_with_session, callback_url):
+    # Arrange
+    session = client_with_session.session
+    session["sso_code_verifier"] = "verifier"
+    session.save()
+
+    # Act
+    response = client_with_session.get(callback_url)
+
+    # Assert
+    assert response.status_code == 302
+    assert User.objects.count() == 1
+    assert "sso_state" not in response.wsgi_request.session
+    assert "sso_code_verifier" not in response.wsgi_request.session
+
+
+def test_show_credential_redacts_value():
+    assert show_credential("sensitive-value") == "[REDACTED]"
+
+
+def test_token_error_does_not_log_credentials(
+    client_with_session, settings, callback_url, mocker
+):
+    # Arrange
+    settings.GOOGLE_SSO_CLIENT_SECRET = "s3cr3t-client-value"
+    GoogleAuth.flow.fetch_token.side_effect = Exception("token failed")
+    debug_mock = mocker.patch("django_google_sso.views.logger.debug")
+
+    # Act
+    response = client_with_session.get(callback_url)
+
+    # Assert
+    assert response.status_code == 302
+    assert User.objects.count() == 0
+    logged_messages = " ".join(str(call) for call in debug_mock.call_args_list)
+    assert "s3cr3t-client-value" not in logged_messages
+    assert "s3cr3t" not in logged_messages
 
 
 def test_verified_outside_allowed_domain_is_rejected(

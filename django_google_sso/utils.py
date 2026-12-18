@@ -20,8 +20,8 @@ def send_message(request, message, level: str = "error"):
 
 
 def show_credential(credential):
-    credential = str(credential)
-    return f"{credential[:5]}...{credential[-5:]}"
+    """Return a redacted placeholder without exposing credential contents."""
+    return "[REDACTED]"
 
 
 def async_(

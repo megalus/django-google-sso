@@ -1,6 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.db import models
-from django.utils.safestring import mark_safe
+from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 
 User = get_user_model()
@@ -15,9 +15,7 @@ class GoogleSSOUser(models.Model):
     @property
     def picture(self):
         if self.picture_url:
-            return mark_safe(
-                '<img src = "{}" width="75" height="75">'.format(self.picture_url)  # nosec
-            )
+            return format_html('<img src="{}" width="75" height="75">', self.picture_url)
         return None
 
     def __str__(self):

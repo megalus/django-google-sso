@@ -32,7 +32,7 @@ pip install django-google-sso
 ```
 
 !!! info "Currently this project supports:"
-    * Python 3.11, 3.12, 3.13 and 3.14
-    * Django 5.x and 6.0
+    * Python 3.11, 3.12, 3.13, 3.14 and 3.15
+    * Django 5.2, 6.0 and 6.1
 
     Older python/django versions are not supported.

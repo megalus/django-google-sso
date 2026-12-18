@@ -44,11 +44,17 @@
         </div>
     </div>
 {% endwith %}
-<script src="https://code.jquery.com/jquery-3.6.4.min.js"></script>
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"
+        integrity="sha384-1H217gwSVyLSIfaLxHbE7dRb3v4mYCKbpQvzx0cegeju1MVsGrX5xXxAvs/HgeFs"
+        crossorigin="anonymous"></script>
 <script>
     $(".btn-content").click(function (event) {
-        const queryString = window.location.search;
-        const urlParams = new URLSearchParams(queryString);
-        event.originalEvent.currentTarget.href = event.originalEvent.currentTarget.href + "?next=" + urlParams.get('next');
+        const next = new URLSearchParams(window.location.search).get("next");
+        if (!next) {
+            return;
+        }
+        const target = new URL(event.currentTarget.href, window.location.href);
+        target.searchParams.set("next", next);
+        event.currentTarget.href = target.href;
     });
 </script>
