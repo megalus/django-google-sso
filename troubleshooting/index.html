@@ -974,7 +974,7 @@ he will be able to enter in Admin, even if the SSO package for Pages does not gi
 </details>
 <details class="question">
 <summary>Got this error when migrating: 'The model User is already registered with 'core.GoogleSSOUserAdmin'</summary>
-<p>This is because you're already define a custom User model and admin in your project. You need to <a href="https://docs.djangoproject.com/en/5.1/topics/auth/customizing/#extending-the-existing-user-model">extended the
+<p>This is because you're already define a custom User model and admin in your project. You need to <a href="https://docs.djangoproject.com/en/5.2/topics/auth/customizing/#extending-the-existing-user-model">extended the
 existing user model</a>
 unregistering your current User Admin class and add manually the GoogleSSOInlineAdmin in your custom class.
 You can use the <code>get_current_user_and_admin</code> helper as explained <a href="../admin/">here</a> (the recommended action), or
