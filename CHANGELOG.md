@@ -1,6 +1,19 @@
 # CHANGELOG
 
 
+## v10.0.1 (2026-12-18)
+
+### Chores
+
+* chore: Potential fix for code scanning alert no. 1: Workflow does not contain permissions
+
+Co-authored-by: Copilot Autofix powered by AI <62310815+github-advanced-security[bot]@users.noreply.github.com> ([`7a85fa7`](https://github.com/megalus/django-google-sso/commit/7a85fa7a38210f9501b942b0c5323ada3c3ba336))
+
+### Fixes
+
+* fix: enforce allowable domains and email verification ([`82ccb33`](https://github.com/megalus/django-google-sso/commit/82ccb33a5363ea239892ac4279709ae7e6330522))
+
+
 ## v10.0.0 (2026-06-17)
 
 ### Breaking
