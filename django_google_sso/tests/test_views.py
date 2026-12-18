@@ -132,6 +132,28 @@ def test_invalid_email(client_with_session, settings, callback_url):
     )
 
 
+def test_verified_outside_allowed_domain_is_rejected(
+    client_with_session, settings, callback_url, google_response
+):
+    # Arrange
+    settings.GOOGLE_SSO_ALLOWABLE_DOMAINS = ["corp.example"]
+    google_response["email"] = "outsider@gmail.com"
+    google_response["email_verified"] = True
+
+    # Act
+    response = client_with_session.get(callback_url)
+
+    # Assert
+    assert response.status_code == 302
+    assert User.objects.count() == 0
+    assert response.wsgi_request.user.is_authenticated is False
+    assert (
+        "Email address not allowed: outsider@gmail.com. "
+        "Please contact your administrator."
+        in [m.message for m in get_messages(response.wsgi_request)]
+    )
+
+
 def test_inactive_user(client_with_session, callback_url, google_response):
     # Arrange
     User.objects.create(

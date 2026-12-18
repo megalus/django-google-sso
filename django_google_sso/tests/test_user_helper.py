@@ -35,6 +35,70 @@ def test_email_is_valid(
     assert helper.email_is_valid == expected_result
 
 
+@pytest.mark.parametrize(
+    "email, allowable_domains, overrides, expected_result",
+    [
+        ("outsider@gmail.com", ["corp.example"], {"email_verified": True}, False),
+        ("outsider@gmail.com", ["corp.example"], {"verified_email": True}, False),
+        ("outsider@gmail.com", [], {"email_verified": True}, False),
+        ("foo@example.com", ["example.com"], {"email_verified": True}, True),
+        ("foo@example.com", ["*"], {"verified_email": True}, True),
+        ("foo@example.com", ["*"], {"verified_email": False}, False),
+    ],
+)
+def test_email_is_valid_checks_domain_and_verification(
+    email,
+    allowable_domains,
+    overrides,
+    expected_result,
+    google_response,
+    callback_request,
+    settings,
+):
+    # Arrange
+    settings.GOOGLE_SSO_ALLOWABLE_DOMAINS = allowable_domains
+    google_response["email"] = email
+    google_response.update(overrides)
+    helper = UserHelper(google_response, callback_request)
+
+    # Act
+    result = helper.email_is_valid
+
+    # Assert
+    assert result is expected_result
+
+
+@pytest.mark.parametrize("verification_key", ["email_verified", "verified_email"])
+def test_email_is_valid_rejects_unverified_allowed_domain(
+    verification_key, google_response, callback_request, settings
+):
+    # Arrange
+    settings.GOOGLE_SSO_ALLOWABLE_DOMAINS = ["example.com"]
+    google_response[verification_key] = False
+    helper = UserHelper(google_response, callback_request)
+
+    # Act
+    result = helper.email_is_valid
+
+    # Assert
+    assert result is False
+
+
+def test_email_is_valid_rejects_missing_verification(
+    google_response, callback_request, settings
+):
+    # Arrange
+    settings.GOOGLE_SSO_ALLOWABLE_DOMAINS = ["example.com"]
+    del google_response["verified_email"]
+    helper = UserHelper(google_response, callback_request)
+
+    # Act
+    result = helper.email_is_valid
+
+    # Assert
+    assert result is False
+
+
 @pytest.mark.parametrize("auto_create_super_user", [True, False])
 def test_get_or_create_user(
     auto_create_super_user, google_response, callback_request, settings

@@ -167,12 +167,18 @@ class UserHelper:
         google = GoogleAuth(self.request)
         user_email_domain = self.user_info_email.split("@")[-1]
         allowable_domains = google.get_sso_value("allowable_domains")
-        if "*" in allowable_domains or user_email_domain in allowable_domains:
-            return True
-        email_verified = self.user_info.get("email_verified", None)
-        if email_verified is not None and not email_verified:
+        if "*" not in allowable_domains and user_email_domain not in allowable_domains:
+            logger.debug(f"Email domain {user_email_domain} is not in allowable domains.")
+            return False
+        # Google's v2 userinfo endpoint returns `verified_email`, while
+        # OIDC userinfo returns `email_verified`.
+        email_verified = self.user_info.get("email_verified")
+        if email_verified is None:
+            email_verified = self.user_info.get("verified_email")
+        if not email_verified:
             logger.debug(f"Email {self.user_info_email} is not verified.")
-        return email_verified if email_verified is not None else False
+            return False
+        return True
 
     def get_or_create_user(self, extra_users_args: dict | None = None):
         google = GoogleAuth(self.request)
