@@ -1,6 +1,17 @@
 # CHANGELOG
 
 
+## v11.0.0 (2026-12-18)
+
+### Breaking
+
+* feat!: update compatibility and validation safeguards
+
+Update supported Python and Django versions and dependency ranges. Improve internal request, session, and logging safeguards.
+
+BREAKING CHANGE: Django 5.0 and 5.1 are no longer supported. ([`0f5cd1e`](https://github.com/megalus/django-google-sso/commit/0f5cd1e0eb3f1a5a8f52a6ed9c07449bbe5b5c1d))
+
+
 ## v10.0.1 (2026-12-18)
 
 ### Chores
